@@ -1,0 +1,63 @@
+name: Verify and deploy LanskyGator
+
+on:
+  push:
+    branches:
+      - feat/first-audio-engine
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild source package
+        run: |
+          cat .build/source-parts/part-*.b64 | base64 --decode > /tmp/lanskygator-source.tar.gz
+          mkdir -p dist
+          tar -xzf /tmp/lanskygator-source.tar.gz -C dist
+          test -f dist/index.html
+          test -f dist/src/audio-worklet.js
+
+      - name: Run DSP tests
+        working-directory: dist
+        run: npm test
+
+      - name: Check JavaScript syntax
+        working-directory: dist
+        run: |
+          for file in src/*.js; do
+            node --check "$file"
+          done
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
