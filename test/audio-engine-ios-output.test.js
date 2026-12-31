@@ -48,6 +48,8 @@ test('unlocks iPhone audio output before awaiting AudioWorklet initialization', 
     autoplay: false,
     paused: true,
     srcObject: null,
+    style: {},
+    setAttribute() {},
     play() {
       calls.push('audio-play');
       this.paused = false;
