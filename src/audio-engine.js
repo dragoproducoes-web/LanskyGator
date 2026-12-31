@@ -34,17 +34,81 @@ export class AudioEngine {
     };
   }
 
+  _activateAudioOutput() {
+    if (!this.context) return Promise.resolve();
+
+    // Call both unlock APIs synchronously, before the first await in the
+    // user-gesture path. iOS Safari may otherwise suspend either layer.
+    const resumePromise = this.context.state !== 'running'
+      ? this.context.resume()
+      : Promise.resolve();
+
+    if (this.outputElement && this.outputElement.paused) {
+      try {
+        const playPromise = this.outputElement.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch((error) => {
+            this.onError(new Error(
+              `O Safari não liberou a saída de áudio. Toque em reproduzir novamente. ${error?.message || ''}`.trim()
+            ));
+          });
+        }
+      } catch (error) {
+        this.onError(error);
+      }
+    }
+    return resumePromise;
+  }
+
   async ensureReady() {
     if (!window.AudioContext && !window.webkitAudioContext) {
       throw new Error('Este navegador não oferece Web Audio API.');
     }
+
+    let modulePromise = null;
+    let resumePromise = Promise.resolve();
+
     if (!this.context) {
       const Context = window.AudioContext || window.webkitAudioContext;
       this.context = new Context({ latencyHint: 'interactive' });
       if (!this.context.audioWorklet || !window.AudioWorkletNode) {
         throw new Error('AudioWorklet não está disponível neste navegador.');
       }
-      await this.context.audioWorklet.addModule(new URL('./audio-worklet.js', import.meta.url));
+
+      // Route processed audio through a MediaStream and an HTML audio element.
+      // This is more reliable on iOS Safari than connecting only to destination.
+      this.outputDestination = this.context.createMediaStreamDestination();
+      this.outputElement = document.createElement('audio');
+      this.outputElement.autoplay = true;
+      this.outputElement.playsInline = true;
+      this.outputElement.muted = false;
+      this.outputElement.setAttribute('aria-hidden', 'true');
+      this.outputElement.tabIndex = -1;
+      Object.assign(this.outputElement.style, {
+        position: 'fixed',
+        width: '1px',
+        height: '1px',
+        opacity: '0',
+        pointerEvents: 'none',
+        left: '-2px',
+        bottom: '-2px'
+      });
+      this.outputElement.srcObject = this.outputDestination.stream;
+      document.body.append(this.outputElement);
+
+      // These calls must happen before addModule() yields control and loses
+      // the transient activation from the user's tap.
+      resumePromise = this._activateAudioOutput();
+      modulePromise = this.context.audioWorklet.addModule(
+        new URL('./audio-worklet.js', import.meta.url)
+      );
+    } else {
+      resumePromise = this._activateAudioOutput();
+    }
+
+    if (modulePromise) await modulePromise;
+
+    if (!this.processor) {
       this.processor = new AudioWorkletNode(this.context, 'lansky-comb', {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -63,10 +127,11 @@ export class AudioEngine {
       this.processor.port.postMessage({ type: 'configure', config: this.configuration });
       this.processor.connect(this.outputGain);
       this.outputGain.connect(this.analyser);
-      this.analyser.connect(this.context.destination);
+      this.analyser.connect(this.outputDestination);
       this.analyser.connect(this.recordDestination);
     }
-    if (this.context.state !== 'running') await this.context.resume();
+
+    await resumePromise;
     return this.context;
   }
 
