@@ -312,6 +312,8 @@ $('source-record-btn').addEventListener('click', async () => {
     if (engine.sourceRecording) {
       await engine.stopSourceRecording();
     } else {
+      // Unlock iOS audio synchronously on this tap, before mode switching awaits.
+      engine.unlockAudioOutput();
       // One tap from either mode switches to live, requests microphone access,
       // and starts the dry pre-DSP capture. No hidden prerequisite button.
       button.disabled = true;
