@@ -85,3 +85,35 @@ test('loadFile accepts a captured Blob and preserves its supplied filename', asy
   assert.equal(info.channels, 1);
   assert.deepEqual(Array.from(new Uint8Array(decodedBytes)), [1, 2, 3, 4]);
 });
+test('stopInput closes microphone tracks after an acknowledged empty capture is rejected', async () => {
+  const order = [];
+  const engine = new AudioEngine();
+  const port = {
+    onmessage: null,
+    postMessage(message) {
+      if (message.type === 'capture-stop') {
+        queueMicrotask(() => this.onmessage({ data: { type: 'capture-stopped' } }));
+      }
+    }
+  };
+
+  engine.context = { sampleRate: 48_000 };
+  engine.processor = { port };
+  port.onmessage = ({ data }) => engine._handleWorkletMessage(data);
+  engine.currentMode = 'live';
+  engine.activeSource = {
+    stop() { order.push('source-stop'); },
+    disconnect() { order.push('source-disconnect'); }
+  };
+  engine.microphoneStream = {
+    getTracks() {
+      return [{ stop() { order.push('track-stop'); } }];
+    }
+  };
+
+  engine.startSourceRecording();
+  await assert.rejects(engine.stopInput(), /no audio frames/i);
+  assert.deepEqual(order, ['source-stop', 'source-disconnect', 'track-stop']);
+  assert.equal(engine.microphoneStream, null);
+  assert.equal(engine.sourceRecording, false);
+});
