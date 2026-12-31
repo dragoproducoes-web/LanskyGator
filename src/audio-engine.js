@@ -8,6 +8,10 @@ export class AudioEngine {
     this.context = null;
     this.processor = null;
     this.analyser = null;
+    this.outputGain = null;
+    this.playbackOffset = 0;
+    this.playbackStartedAt = 0;
+    this.playbackIsActive = false;
     this.recordDestination = null;
     this.activeSource = null;
     this.microphoneStream = null;
@@ -49,15 +53,15 @@ export class AudioEngine {
         channelInterpretation: 'speakers'
       });
       this.processor.port.onmessage = ({ data }) => this._handleWorkletMessage(data);
-      const outputGain = this.context.createGain();
-      outputGain.gain.value = 0.78;
+      this.outputGain = this.context.createGain();
+      this.outputGain.gain.value = 0.78;
       this.analyser = this.context.createAnalyser();
       this.analyser.fftSize = 2048;
       this.analyser.smoothingTimeConstant = 0.82;
       this.recordDestination = this.context.createMediaStreamDestination();
       this.processor.port.postMessage({ type: 'configure', config: this.configuration });
-      this.processor.connect(outputGain);
-      outputGain.connect(this.analyser);
+      this.processor.connect(this.outputGain);
+      this.outputGain.connect(this.analyser);
       this.analyser.connect(this.context.destination);
       this.analyser.connect(this.recordDestination);
     }
@@ -132,9 +136,10 @@ export class AudioEngine {
     };
   }
 
-  async playFile() {
+  async playFile(offset = this.playbackOffset) {
     if (!this.fileBuffer) throw new Error('Carregue um arquivo de áudio antes de reproduzir.');
     await this.ensureReady();
+    const startAt = Math.min(this.fileBuffer.duration, Math.max(0, Number(offset) || 0));
     await this.stopInput();
     const source = this.context.createBufferSource();
     source.buffer = this.fileBuffer;
@@ -142,13 +147,73 @@ export class AudioEngine {
     source.onended = () => {
       if (this.activeSource === source) {
         this.activeSource = null;
+        this.playbackIsActive = false;
+        this.playbackOffset = 0;
         this.onState({ status: 'ready', message: 'Reprodução concluída.' });
       }
     };
     this.activeSource = source;
     this.currentMode = 'file';
-    source.start();
-    this.onState({ status: 'playing', message: 'Processando arquivo.' });
+    this.playbackOffset = startAt;
+    this.playbackStartedAt = this.context.currentTime;
+    this.playbackIsActive = true;
+    source.start(0, startAt);
+    this.onState({ status: 'playing', message: 'Reproduzindo e processando arquivo.' });
+  }
+
+  pauseFile() {
+    if (!this.playbackIsActive || this.currentMode !== 'file' || !this.activeSource) return false;
+    this.playbackOffset = Math.min(
+      this.fileBuffer?.duration || 0,
+      this.playbackOffset + Math.max(0, this.context.currentTime - this.playbackStartedAt)
+    );
+    const source = this.activeSource;
+    this.activeSource = null;
+    this.playbackIsActive = false;
+    try { source.stop(); } catch { /* source may have ended */ }
+    try { source.disconnect(); } catch { /* already disconnected */ }
+    this.onState({ status: 'paused', message: 'Reprodução pausada.' });
+    return true;
+  }
+
+  async stopFile() {
+    if (this.activeSource && this.currentMode === 'file') {
+      const source = this.activeSource;
+      this.activeSource = null;
+      try { source.stop(); } catch { /* source may have ended */ }
+      try { source.disconnect(); } catch { /* already disconnected */ }
+    }
+    this.playbackIsActive = false;
+    this.playbackOffset = 0;
+    this.currentMode = null;
+    this.onState({ status: 'ready', message: 'Reprodução parada.' });
+  }
+
+  async seekFile(offset) {
+    if (!this.fileBuffer) return;
+    const wasPlaying = this.playbackIsActive;
+    const target = Math.min(this.fileBuffer.duration, Math.max(0, Number(offset) || 0));
+    if (wasPlaying) this.pauseFile();
+    this.playbackOffset = target;
+    if (wasPlaying) await this.playFile(target);
+    else this.onState({ status: 'paused', message: 'Posição de reprodução atualizada.' });
+  }
+
+  getPlaybackTime() {
+    if (!this.fileBuffer) return 0;
+    if (!this.playbackIsActive) return this.playbackOffset;
+    return Math.min(this.fileBuffer.duration,
+      this.playbackOffset + Math.max(0, this.context.currentTime - this.playbackStartedAt));
+  }
+
+  getFileDuration() {
+    return this.fileBuffer?.duration || 0;
+  }
+
+  setMasterGainDb(db) {
+    if (!this.outputGain || !this.context) return;
+    const value = Math.max(-24, Math.min(0, Number(db) || 0));
+    this.outputGain.gain.setTargetAtTime(10 ** (value / 20), this.context.currentTime, 0.025);
   }
 
   async startMicrophone() {
@@ -157,6 +222,7 @@ export class AudioEngine {
     }
     await this.ensureReady();
     await this.stopInput();
+    this.playbackOffset = 0;
     this.microphoneStream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
@@ -253,6 +319,8 @@ export class AudioEngine {
       this.microphoneStream = null;
     }
     this.currentMode = null;
+    this.playbackIsActive = false;
+    this.playbackOffset = 0;
     this.onState({ status: 'ready', message: 'Entrada interrompida.' });
     if (captureError) throw captureError;
     return capture;
