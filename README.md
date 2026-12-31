@@ -16,7 +16,6 @@ Instrumento original de processamento eletroacústico inspirado em princípios p
 Requer Node.js 22 ou superior.
 
 ```bash
-# Os arquivos de aplicação estão no pacote .build/source-parts (reconstruído pelo workflow)
 npm test
 python3 -m http.server 8000
 ```

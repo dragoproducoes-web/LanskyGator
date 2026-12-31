@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101411">
+  <meta name="description" content="LanskyGator — filtros harmônicos para escutar o planeta.">
+  <title>LanskyGator — Filtros para escutar o planeta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="site-header shell">
+    <a class="brand" href="./" aria-label="LanskyGator início">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 44 44" fill="none">
+          <path d="M5 22C5 12.611 12.611 5 22 5s17 7.611 17 17-7.611 17-17 17S5 31.389 5 22Z" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M10 23c4.1-7.2 7.3 7.2 11.4 0 4.1-7.2 7.3 7.2 11.4 0" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="22" cy="22" r="2.4" fill="#c0eb61"/>
+        </svg>
+      </span>
+      <span class="brand-type">LANSKY<span>GATOR</span><small>ENVIRONMENTAL SOUND INSTRUMENT</small></span>
+    </a>
+    <div class="header-right">
+      <span class="version-pill">PROTÓTIPO 01</span>
+      <span class="status-wrap"><i id="status-light" class="status-light"></i><span id="audio-state" role="status" aria-live="polite">Aguardando fonte de áudio</span></span>
+    </div>
+  </header>
+
+  <main class="shell main-content">
+    <section class="intro-row">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span> ESCUTA · RESSONÂNCIA · HARMONIA</p>
+        <h1>Filtros para <em>escutar</em><br>o planeta.</h1>
+        <p class="intro-copy">Transforme sons do mundo em paisagens harmônicas. Um banco de filtros em pente afináveis, entre a rua e a música.</p>
+      </div>
+      <div class="intro-note" aria-label="Princípio do instrumento">
+        <span class="note-index">01 / SIGNAL STUDY</span>
+        <div class="note-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <p>O som permanece.<br><strong>A escuta muda.</strong></p>
+      </div>
+    </section>
+
+    <section class="mode-switch" aria-label="Modo de entrada">
+      <button id="mode-file" type="button" class="mode-button is-active" data-mode="file" aria-pressed="true"><span class="mode-number">01</span><span>Arquivo de áudio</span><small>PROCESSAR GRAVAÇÃO</small></button>
+      <button id="mode-live" type="button" class="mode-button" data-mode="live" aria-pressed="false"><span class="mode-number">02</span><span>Escuta ao vivo</span><small>MICROFONE · TEMPO REAL</small></button>
+    </section>
+
+    <section class="workspace-grid">
+      <div class="left-column">
+        <article class="panel source-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker">ENTRADA / 01</p><h2>Fonte sonora</h2></div>
+            <span class="panel-symbol">↘</span>
+          </div>
+          <p id="source-description" class="panel-copy">Carregue uma gravação e escute o material atravessando o banco harmônico.</p>
+
+          <div id="file-panel" class="source-content">
+            <label class="file-drop" for="audio-file">
+              <input id="audio-file" type="file" accept="audio/*">
+              <span class="file-icon" aria-hidden="true">＋</span>
+              <span class="file-title">Escolher arquivo de áudio</span>
+              <span class="file-subtitle">WAV · MP3 · M4A · OGG · formatos suportados pelo navegador</span>
+            </label>
+            <div class="file-info"><span id="file-name">Nenhum arquivo carregado</span><span id="file-details">Aguardando arquivo</span></div>
+            <div class="transport-row">
+              <button id="file-play" class="button button-primary" type="button" disabled><span>▶</span> Reproduzir</button>
+              <button id="file-stop" class="button button-quiet" type="button" disabled>Parar</button>
+            </div>
+          </div>
+
+          <div id="live-panel" class="source-content" hidden>
+            <div class="live-visual" aria-hidden="true"><span class="live-orbit orbit-a"></span><span class="live-orbit orbit-b"></span><span class="live-core">MIC</span><span class="live-wave wave-a"></span><span class="live-wave wave-b"></span></div>
+            <p class="live-instruction">O navegador pedirá acesso ao microfone. Use fones de ouvido e comece com volume baixo.</p>
+            <div class="transport-row">
+              <button id="mic-start" class="button button-primary" type="button"><span>●</span> Ativar microfone</button>
+              <button id="mic-stop" class="button button-quiet" type="button">Parar</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel record-panel">
+          <div class="panel-heading compact-heading">
+            <div><p class="section-kicker">CAPTURA / 02</p><h2>Registrar transformação</h2></div>
+            <span id="record-indicator" class="record-indicator"></span>
+          </div>
+          <p class="panel-copy">Grava a saída já processada, incluindo o balanço entre som original e ressonâncias.</p>
+          <div class="record-row">
+            <button id="record-btn" class="button button-record" type="button">● Iniciar gravação</button>
+            <a id="download-record" class="button button-download" href="#" hidden>↓ Baixar áudio</a>
+          </div>
+          <p id="record-label" class="micro-copy">A gravação usa o formato de áudio disponível neste navegador.</p>
+        </article>
+
+        <aside class="safety-note"><span class="safety-icon">!</span><p><strong>Monitoramento ao vivo:</strong> use fones. Evite reproduzir o microfone em alto-falantes próximos para não gerar realimentação. Volume baixo primeiro.</p></aside>
+      </div>
+
+      <div class="right-column">
+        <article class="panel harmony-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker">AFINAÇÃO / 03</p><h2>Campo harmônico</h2></div>
+            <span class="panel-symbol">⌘</span>
+          </div>
+          <p class="panel-copy">Escolha as alturas que vão organizar as ressonâncias do som.</p>
+          <div class="select-grid">
+            <label class="field"><span>NOTA FUNDAMENTAL</span><select id="root-note"><option value="0">C</option><option value="1">C♯ / D♭</option><option value="2">D</option><option value="3">D♯ / E♭</option><option value="4">E</option><option value="5">F</option><option value="6">F♯ / G♭</option><option value="7">G</option><option value="8">G♯ / A♭</option><option value="9">A</option><option value="10">A♯ / B♭</option><option value="11">B</option></select></label>
+            <label class="field"><span>ESTRUTURA</span><select id="chord-type"><option value="major">Maior</option><option value="minor">Menor</option><option value="sus2">Suspenso 2</option><option value="sus4">Suspenso 4</option><option value="dim">Diminuto</option><option value="aug">Aumentado</option><option value="seventh">Sétima dominante</option><option value="major7">Sétima maior</option><option value="minor7">Sétima menor</option><option value="custom">Personalizado</option></select></label>
+            <label class="field field-short"><span>OITAVA</span><select id="octave"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></label>
+          </div>
+          <div class="keyboard-header"><span>NOTAS ATIVAS</span><span id="frequency-count">3 notas ressonantes</span></div>
+          <div id="note-keyboard" class="note-keyboard" aria-label="Seleção personalizada de notas"></div>
+          <div class="harmonic-footer"><span id="harmonic-summary">C · E · G / oitava 4</span><span class="harmonic-dot">●</span></div>
+        </article>
+
+        <article class="panel processing-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker">PROCESSAMENTO / 04</p><h2>Ressonância</h2></div>
+            <span class="panel-symbol">∿</span>
+          </div>
+          <div class="control-row"><label for="resonance">Intensidade do filtro <output id="resonance-value">72%</output></label><input id="resonance" type="range" min="0" max="0.95" value="0.72" step="0.01"></div>
+          <div class="control-row"><label for="mix">Original ↔ Processado <output id="mix-value">72%</output></label><input id="mix" type="range" min="0" max="1" value="0.72" step="0.01"></div>
+          <div class="control-row"><label for="transition">Tempo de transição <output id="transition-value">180 ms</output></label><input id="transition" type="range" min="0" max="1500" value="180" step="10"></div>
+          <div class="response-wrap">
+            <div class="response-heading"><span>RESPOSTA EM FREQUÊNCIA</span><span>40 Hz — 8 kHz</span></div>
+            <canvas id="response-graph" aria-label="Gráfico estimado da resposta em frequência do banco de filtros"></canvas>
+            <div class="response-legend"><span><i></i> Curva estimada do banco harmônico</span><span>FEEDFORWARD COMB</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="site-footer"><span>LANSKYGATOR <b>·</b> LABORATÓRIO DE ESCUTA</span><span>DSP ORIGINAL · WEB AUDIO API · AUDIOWORKLET</span></footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,1 +1,0 @@
-O arquivo de aplicação desta versão foi dividido em quatro fragmentos Base64 para transporte pelo GitHub API. O workflow Verify and deploy LanskyGator os concatena, decodifica e extrai em `dist/`; o conteúdo reconstruído inclui HTML, CSS, módulos JavaScript, package.json e testes.
