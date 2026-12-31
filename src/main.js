@@ -1,4 +1,5 @@
 import { AudioEngine } from './audio-engine.js';
+import { startSourceCapture } from './source-capture-flow.js';
 import { chordFrequencies, getCombFrequencyResponse } from './dsp-core.js';
 
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
@@ -37,10 +38,6 @@ function updateAudioState({ status, message }) {
   light.className = `status-light ${status === 'live' || status === 'playing' ? 'is-active' : ''}`;
   if (status === 'live') $('mic-start').disabled = true;
   if (status !== 'live') $('mic-start').disabled = false;
-  const sourceRecordButton = $('source-record-btn');
-  if (sourceRecordButton) {
-    sourceRecordButton.disabled = status !== 'live' && !engine.sourceRecording;
-  }
 }
 
 function showError(error) {
@@ -275,23 +272,33 @@ function handleSourceRecordingReady(capture) {
 }
 
 $('source-record-btn').addEventListener('click', async () => {
+  const button = $('source-record-btn');
+  const label = $('source-record-label');
   try {
     if (engine.sourceRecording) {
       await engine.stopSourceRecording();
     } else {
-      engine.startSourceRecording();
+      // One tap from either mode switches to live, requests microphone access,
+      // and starts the dry pre-DSP capture. No hidden prerequisite button.
+      button.disabled = true;
+      label.textContent = 'Ativando microfone e preparando a captura…';
+      const started = await startSourceCapture(engine, () => setMode('live'));
+      if (!started) return;
+
       if (sourceRecordingUrl) URL.revokeObjectURL(sourceRecordingUrl);
       sourceRecordingUrl = null;
       sourceCapture = null;
       $('download-source').hidden = true;
       $('process-source-btn').hidden = true;
-      $('source-record-btn').textContent = 'Parar e salvar fonte';
+      button.textContent = 'Parar e salvar fonte';
       $('source-record-indicator').classList.add('is-recording');
-      $('source-record-label').textContent = 'Gravando o sinal do microfone antes dos filtros…';
+      label.textContent = 'Gravando o sinal do microfone antes dos filtros…';
     }
     clearError();
   } catch (error) {
     showError(error);
+  } finally {
+    button.disabled = false;
   }
 });
 
