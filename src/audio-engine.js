@@ -79,6 +79,12 @@ export class AudioEngine {
       return;
     }
 
+    if (data.type === 'capture-error') {
+      this.sourceCaptureError = new Error(data.message || 'A captura da fonte original falhou.');
+      this.onError(this.sourceCaptureError);
+      return;
+    }
+
     if (data.type !== 'capture-stopped' || !this.pendingSourceStop) return;
 
     const pending = this.pendingSourceStop;
