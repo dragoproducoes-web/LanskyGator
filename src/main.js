@@ -1,6 +1,6 @@
 import { AudioEngine } from './audio-engine.js';
 import { startSourceCapture } from './source-capture-flow.js';
-import { chordFrequencies, getCombFrequencyResponse } from './dsp-core.js';
+import { chordFrequencies, getCombFrequencyResponse, transformResonanceFrequencies } from './dsp-core.js';
 
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const CHORDS = {
@@ -29,6 +29,8 @@ let recordingExtension = 'webm';
 let sourceRecordingUrl = null;
 let sourceCapture = null;
 let currentFrequencies = [];
+let monitorDry = false;
+let processingBypassed = false;
 
 function updateAudioState({ status, message }) {
   const statusText = $('audio-state');
@@ -38,6 +40,9 @@ function updateAudioState({ status, message }) {
   light.className = `status-light ${status === 'live' || status === 'playing' ? 'is-active' : ''}`;
   if (status === 'live') $('mic-start').disabled = true;
   if (status !== 'live') $('mic-start').disabled = false;
+  $('file-play').disabled = !loadedFileInfo || status === 'playing';
+  $('file-pause').disabled = status !== 'playing';
+  $('file-stop').disabled = !loadedFileInfo || (!engine.playbackIsActive && engine.getPlaybackTime() === 0);
 }
 
 function showError(error) {
@@ -162,17 +167,27 @@ function updateHarmonicSummary() {
 
 function refreshHarmonicSettings(notesChanged = false) {
   try {
-    currentFrequencies = selectedFrequencies();
+    const rawFrequencies = selectedFrequencies();
+    currentFrequencies = transformResonanceFrequencies(rawFrequencies, {
+      referenceA4: Number($('reference-a4').value),
+      detuneCents: Number($('detune').value),
+      spread: Number($('spread').value)
+    });
     const controls = {
       resonance: Number($('resonance').value),
-      mix: Number($('mix').value),
-      transitionMs: Number($('transition').value)
+      mix: processingBypassed || monitorDry ? 0 : Number($('mix').value),
+      transitionMs: Number($('transition').value),
+      frequencies: currentFrequencies
     };
-    if (notesChanged) controls.frequencies = currentFrequencies;
     engine.setConfiguration(controls);
+    engine.setMasterGainDb(Number($('output-gain').value));
     $('resonance-value').textContent = `${Math.round(controls.resonance * 100)}%`;
-    $('mix-value').textContent = `${Math.round(controls.mix * 100)}%`;
+    $('mix-value').textContent = processingBypassed || monitorDry ? '0% · seco' : `${Math.round(controls.mix * 100)}%`;
     $('transition-value').textContent = `${controls.transitionMs} ms`;
+    $('reference-a4-value').textContent = `${Number($('reference-a4').value).toFixed(1)} Hz`;
+    $('detune-value').textContent = `${Number($('detune').value)} cents`;
+    $('spread-value').textContent = `${Math.round(Number($('spread').value) * 100)}%`;
+    $('output-gain-value').textContent = `${Number($('output-gain').value).toFixed(1)} dB`;
     updateHarmonicSummary();
     drawResponse();
     clearError();
@@ -228,9 +243,22 @@ $('file-play').addEventListener('click', async () => {
   } catch (error) { showError(error); }
 });
 
+$('file-pause').addEventListener('click', () => {
+  engine.pauseFile();
+});
+
 $('file-stop').addEventListener('click', async () => {
   try {
-    await engine.stopInput();
+    await engine.stopFile();
+    $('file-position').value = '0';
+    $('file-current-time').textContent = '0:00';
+  } catch (error) { showError(error); }
+});
+
+$('file-position').addEventListener('change', async () => {
+  try {
+    await engine.seekFile(Number($('file-position').value));
+    $('file-current-time').textContent = formatTime(engine.getPlaybackTime());
   } catch (error) { showError(error); }
 });
 
@@ -252,7 +280,13 @@ function updateLoadedFileInfo(info) {
   $('file-name').textContent = info.name;
   $('file-details').textContent = `${formatTime(info.duration)} · ${info.channels} canal(is) · ${info.sampleRate.toLocaleString('pt-BR')} Hz`;
   $('file-play').disabled = false;
+  $('file-pause').disabled = true;
   $('file-stop').disabled = false;
+  $('file-position').max = String(info.duration);
+  $('file-position').value = '0';
+  $('file-position').disabled = false;
+  $('file-total-time').textContent = formatTime(info.duration);
+  $('file-current-time').textContent = '0:00';
 }
 
 function handleSourceRecordingReady(capture) {
@@ -363,9 +397,38 @@ $('chord-type').addEventListener('change', () => {
   refreshHarmonicSettings(true);
 });
 
-['resonance', 'mix', 'transition'].forEach((id) => {
+['resonance', 'mix', 'transition', 'reference-a4', 'detune', 'spread'].forEach((id) => {
   $(id).addEventListener('input', () => refreshHarmonicSettings(false));
 });
+$('output-gain').addEventListener('input', () => refreshHarmonicSettings(false));
+
+function setMonitorMode(dry) {
+  monitorDry = dry;
+  $('monitor-dry').classList.toggle('button-primary', dry);
+  $('monitor-dry').classList.toggle('button-quiet', !dry);
+  $('monitor-wet').classList.toggle('button-primary', !dry);
+  $('monitor-wet').classList.toggle('button-quiet', dry);
+  $('monitor-dry').setAttribute('aria-pressed', String(dry));
+  $('monitor-wet').setAttribute('aria-pressed', String(!dry));
+  refreshHarmonicSettings(false);
+}
+$('monitor-dry').addEventListener('click', () => setMonitorMode(true));
+$('monitor-wet').addEventListener('click', () => setMonitorMode(false));
+$('bypass').addEventListener('click', () => {
+  processingBypassed = !processingBypassed;
+  $('bypass').setAttribute('aria-pressed', String(processingBypassed));
+  $('bypass').classList.toggle('button-primary', processingBypassed);
+  $('bypass').classList.toggle('button-quiet', !processingBypassed);
+  $('bypass').textContent = processingBypassed ? 'Bypass ativo · restaurar DSP' : 'Bypass do processamento';
+  refreshHarmonicSettings(false);
+});
+
+const transportTimer = window.setInterval(() => {
+  if (!engine.fileBuffer) return;
+  const current = engine.getPlaybackTime();
+  $('file-position').value = String(current);
+  $('file-current-time').textContent = formatTime(current);
+}, 150);
 
 function formatTime(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -381,4 +444,5 @@ window.addEventListener('resize', drawResponse);
 window.addEventListener('beforeunload', () => {
   if (recordingUrl) URL.revokeObjectURL(recordingUrl);
   if (sourceRecordingUrl) URL.revokeObjectURL(sourceRecordingUrl);
+  window.clearInterval(transportTimer);
 });
