@@ -4,7 +4,7 @@
 
 **Goal:** Add a separate pre-DSP microphone source recorder that exports uncompressed 24-bit PCM WAV and can be sent through the existing file-processing path.
 
-**Architecture:** The AudioWorklet copies microphone input blocks only while source capture is active and transfers those blocks to the main thread. A dedicated recorder converts each block to interleaved signed PCM24 and builds a RIFF/WAVE Blob. AudioEngine coordinates capture acknowledgements and track shutdown; the existing processed-bus MediaRecorder remains unchanged.
+**Architecture:** The AudioWorklet copies microphone input only while source capture is active, batches it into 2,048-frame packets, transfers packet buffers to the main thread, and flushes the final partial packet before the stop ACK. A dedicated recorder converts each block to interleaved signed PCM24 and builds a RIFF/WAVE Blob. AudioEngine coordinates capture acknowledgements and track shutdown; the existing processed-bus MediaRecorder remains unchanged.
 
 **Tech Stack:** JavaScript ES modules, Web Audio API, AudioWorklet, Blob, Node.js 22 built-in test runner, GitHub Actions / Pages.
 
@@ -86,11 +86,11 @@
 - [x] **Step 2: Run `node --test test/audio-worklet-capture.test.js`; expected: FAIL because capture messages did not exist (Actions run 52911607064).**
 - [x] **Step 3: Write an AudioEngine test proving `stopInput()` does not stop microphone tracks until the capture-stopped acknowledgement and WAV finalization occur.**
 - [x] **Step 4: Run `node --test test/audio-engine-capture.test.js`; expected: FAIL because source-capture lifecycle did not exist (Actions run 52911607064).**
-- [x] **Step 5: Add conditional block-copy/transfer in the worklet before processing and handle start/stop acknowledgements (`ef03e8b`).**
-- [x] **Step 6: Add WavPcmRecorder integration to AudioEngine, an ACK-backed stop promise, async `stopInput()`, and Blob-compatible `loadFile(file, displayName?)` (`79c68fa`).**
+- [x] **Step 5: Add conditional pre-DSP capture in 2,048-frame packets, transferring buffers and flushing the partial final packet before the stop ACK (`ef03e8b`, batching `5cfa2e7`).**
+- [x] **Step 6: Add WavPcmRecorder integration to AudioEngine, an ACK-backed stop promise, async `stopInput()`, Blob-compatible `loadFile(file, displayName?)`, and safe cleanup after acknowledged empty/failed capture (`79c68fa`, `7f79473`, `a088bdd`).**
 - [x] **Step 7: Run both focused test files; expected: all capture lifecycle tests pass (Actions run 52911825398).**
-- [x] **Step 8: Run `npm test`; expected: DSP, WAV, worklet, and engine tests all pass (22/22, Actions run 52911825398).**
-- [x] **Step 9: Commit as `feat: capture original microphone input before DSP` (`ef03e8b`, `79c68fa`, test adjustment `7e43c9f`).**
+- [x] **Step 8: Run `npm test`; expected: DSP, WAV, worklet, and engine tests all pass (24/24, Actions run 52912592279).**
+- [x] **Step 9: Commit as `feat: capture original microphone input before DSP` (`ef03e8b`, `79c68fa`, test adjustment `7e43c9f`, empty-capture fix `7f79473`, packet batching `5cfa2e7` / `a088bdd`).**
 
 ### Task 4: Add separate source-recording controls and documentation
 
@@ -110,8 +110,8 @@
 - [x] **Step 3: Update mode/input transitions to await `stopInput()` and preserve any completed source capture.**
 - [x] **Step 4: Add compact responsive styles for source capture status and controls.**
 - [x] **Step 5: Update README and master prompt with source recording and the pre-DSP/browser-capture limitation.**
-- [ ] **Step 6: Run `npm test` and syntax checks; expected: all tests pass and all source files parse.**
-- [ ] **Step 7: Commit as `feat: expose original microphone WAV recording`.**
+- [x] **Step 6: Run `npm test` and syntax checks; expected: 24/24 tests pass and all source files parse (Actions run 52912592279).**
+- [x] **Step 7: Commit as `feat: expose original microphone WAV recording` (`fc0da66`; follow-up edge-case, capture-packet, and test commits listed in Task 3).**
 
 ## Final Verification
 
