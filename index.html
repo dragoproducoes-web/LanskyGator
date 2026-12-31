@@ -69,7 +69,12 @@
             <div class="file-info"><span id="file-name">Nenhum arquivo carregado</span><span id="file-details">Aguardando arquivo</span></div>
             <div class="transport-row">
               <button id="file-play" class="button button-primary" type="button" disabled><span>▶</span> Reproduzir</button>
-              <button id="file-stop" class="button button-quiet" type="button" disabled>Parar</button>
+              <button id="file-pause" class="button button-quiet" type="button" disabled>Ⅱ Pausar</button>
+              <button id="file-stop" class="button button-quiet" type="button" disabled>■ Parar</button>
+            </div>
+            <div class="playback-position">
+              <input id="file-position" type="range" min="0" max="1000" value="0" step="1" disabled aria-label="Posição da reprodução">
+              <div><span id="file-current-time">0:00</span><span id="file-total-time">0:00</span></div>
             </div>
           </div>
 
@@ -80,6 +85,15 @@
               <button id="mic-start" class="button button-primary" type="button"><span>●</span> Ativar microfone</button>
               <button id="mic-stop" class="button button-quiet" type="button">Parar</button>
             </div>
+          </div>
+
+          <div class="monitor-block">
+            <p class="section-kicker">MONITORAÇÃO / ESCUTA</p>
+            <div class="monitor-actions">
+              <button id="monitor-dry" class="button button-quiet" type="button" aria-pressed="false">Ouvir original</button>
+              <button id="monitor-wet" class="button button-primary" type="button" aria-pressed="true">Ouvir processado</button>
+            </div>
+            <p class="micro-copy">A troca é imediata durante a reprodução, a escuta ao vivo e a gravação do resultado.</p>
           </div>
 
           <div class="source-capture-block">
@@ -141,6 +155,14 @@
           <div class="control-row"><label for="resonance">Intensidade do filtro <output id="resonance-value">72%</output></label><input id="resonance" type="range" min="0" max="0.95" value="0.72" step="0.01"></div>
           <div class="control-row"><label for="mix">Original ↔ Processado <output id="mix-value">72%</output></label><input id="mix" type="range" min="0" max="1" value="0.72" step="0.01"></div>
           <div class="control-row"><label for="transition">Tempo de transição <output id="transition-value">180 ms</output></label><input id="transition" type="range" min="0" max="1500" value="180" step="10"></div>
+          <div class="advanced-controls">
+            <p class="section-kicker">AFINAÇÃO E ESPAÇO ESPECTRAL</p>
+            <div class="control-row"><label for="reference-a4">Referência A4 <output id="reference-a4-value">440 Hz</output></label><input id="reference-a4" type="range" min="432" max="448" value="440" step="0.1"></div>
+            <div class="control-row"><label for="detune">Desafinação fina <output id="detune-value">0 cents</output></label><input id="detune" type="range" min="-100" max="100" value="0" step="1"></div>
+            <div class="control-row"><label for="spread">Abertura dos intervalos <output id="spread-value">100%</output></label><input id="spread" type="range" min="0.5" max="1.5" value="1" step="0.01"></div>
+            <div class="control-row"><label for="output-gain">Ganho de saída <output id="output-gain-value">−2.2 dB</output></label><input id="output-gain" type="range" min="-24" max="0" value="-2.2" step="0.1"></div>
+            <button id="bypass" class="button button-quiet bypass-button" type="button" aria-pressed="false">Bypass do processamento</button>
+          </div>
           <div class="response-wrap">
             <div class="response-heading"><span>RESPOSTA EM FREQUÊNCIA</span><span>40 Hz — 8 kHz</span></div>
             <canvas id="response-graph" aria-label="Gráfico estimado da resposta em frequência do banco de filtros"></canvas>
