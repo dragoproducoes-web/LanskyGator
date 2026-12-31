@@ -9,6 +9,7 @@ export class AudioEngine {
     this.processor = null;
     this.analyser = null;
     this.outputGain = null;
+    this.masterGainDb = -2.2;
     this.playbackOffset = 0;
     this.playbackStartedAt = 0;
     this.playbackIsActive = false;
@@ -54,7 +55,7 @@ export class AudioEngine {
       });
       this.processor.port.onmessage = ({ data }) => this._handleWorkletMessage(data);
       this.outputGain = this.context.createGain();
-      this.outputGain.gain.value = 0.78;
+      this.outputGain.gain.value = 10 ** (this.masterGainDb / 20);
       this.analyser = this.context.createAnalyser();
       this.analyser.fftSize = 2048;
       this.analyser.smoothingTimeConstant = 0.82;
@@ -211,8 +212,9 @@ export class AudioEngine {
   }
 
   setMasterGainDb(db) {
-    if (!this.outputGain || !this.context) return;
     const value = Math.max(-24, Math.min(0, Number(db) || 0));
+    this.masterGainDb = value;
+    if (!this.outputGain || !this.context) return;
     this.outputGain.gain.setTargetAtTime(10 ** (value / 20), this.context.currentTime, 0.025);
   }
 
