@@ -1,0 +1,124 @@
+# Microphone Source WAV PCM Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Add a separate pre-DSP microphone source recorder that exports uncompressed 24-bit PCM WAV and can be sent through the existing file-processing path.
+
+**Architecture:** The AudioWorklet copies microphone input blocks only while source capture is active and transfers those blocks to the main thread. A dedicated recorder converts each block to interleaved signed PCM24 and builds a RIFF/WAVE Blob. AudioEngine coordinates capture acknowledgements and track shutdown; the existing processed-bus MediaRecorder remains unchanged.
+
+**Tech Stack:** JavaScript ES modules, Web Audio API, AudioWorklet, Blob, Node.js 22 built-in test runner, GitHub Actions / Pages.
+
+**Spec:** `docs/superpowers/specs/2026-12-31-mic-source-wav-pcm.md`
+
+## Global Constraints
+
+- Keep `main` unchanged; all work stays on `feat/mic-source-wav-pcm`.
+- Preserve the existing DSP algorithm, filter controls, file playback behavior, and processed-output recorder.
+- The source recording is pre-DSP PCM delivered by the browser, not a claim of bit-perfect hardware ADC capture.
+- WAV output is PCM integer, 24-bit, little-endian, with the actual AudioContext sample rate and actual input channel count.
+- Use real-time feature capability and observable errors; do not claim physical iPhone Safari validation without that device test.
+- Finish/acknowledge source capture before stopping microphone tracks.
+- Keep dependencies unchanged unless a concrete test requirement proves otherwise.
+
+## Review Focus
+
+- Empty/zero-frame capture: reject without emitting malformed WAV.
+- Mono and stereo input, including channel layout and interleaving.
+- NaN, infinities, and samples outside [-1, 1]: finite, clipped PCM values.
+- Stop requested while blocks are in flight: preserve all prior blocks before track stop.
+- Mode switch/file playback while source recording: auto-finalize and expose the capture rather than silently discarding it.
+
+---
+
+### Task 1: Make the existing source tree reviewable
+
+**Files:**
+- Create: `index.html`, `styles.css`, `package.json`
+- Create: `src/dsp-core.js`, `src/audio-worklet.js`, `src/audio-engine.js`, `src/main.js`
+- Create: `test/dsp-core.test.js`
+- Modify: `.github/workflows/deploy.yml`
+- Delete: `.build/source-parts/README.md` and `.build/source-parts/part-*.b64`
+
+**Interfaces:**
+- The extracted files must be byte-for-byte the current archive contents.
+- Workflow builds `dist/` by copying the tracked root application files; `npm test` runs from repository root.
+
+- [ ] **Step 1: Extract the current archive to the named tracked paths without changing contents.**
+- [ ] **Step 2: Update the workflow to run `npm test` and syntax-check `src/*.js` from the tracked source, then copy `index.html`, `styles.css`, and `src/` to `dist/` for Pages.**
+- [ ] **Step 3: Remove the now-obsolete encoded source fragments.**
+- [ ] **Step 4: Run the baseline suite with Node.js 22; expected: the same 9 DSP tests pass.**
+- [ ] **Step 5: Run JavaScript syntax checks; expected: exit 0 for every `src/*.js`.**
+- [ ] **Step 6: Commit as `chore: make LanskyGator source directly reviewable`.**
+
+### Task 2: Add the PCM24 WAV recorder with tests first
+
+**Files:**
+- Create: `src/wav-pcm.js`
+- Create: `test/wav-pcm.test.js`
+
+**Interfaces:**
+- `WavPcmRecorder.start(sampleRate): void`
+- `WavPcmRecorder.append(channels: Float32Array[]): void`
+- `WavPcmRecorder.finish(): { blob: Blob, sampleRate: number, channels: number, frames: number, duration: number }`
+- `WavPcmRecorder.cancel(): void`
+
+- [ ] **Step 1: Write tests for 44-byte RIFF/WAVE header, PCM format tag 1, 24-bit sample width, sample rate, channel count, byte rate, block alignment, and exact data length.**
+- [ ] **Step 2: Run `node --test test/wav-pcm.test.js`; expected: FAIL because `src/wav-pcm.js` does not exist.**
+- [ ] **Step 3: Add tests for mono/stereo interleaving, signed little-endian conversion, +1/-1 endpoints, clipping, non-finite samples, mismatched blocks, unsupported channel count, invalid sample rate, and empty recording.**
+- [ ] **Step 4: Implement the recorder in `src/wav-pcm.js`, encoding each appended block to PCM24 and creating one WAV Blob at finish.**
+- [ ] **Step 5: Run `node --test test/wav-pcm.test.js`; expected: all WAV recorder tests pass.**
+- [ ] **Step 6: Commit as `feat: add 24-bit PCM WAV encoder`.**
+
+### Task 3: Capture pre-DSP blocks and coordinate AudioEngine lifecycle
+
+**Files:**
+- Modify: `src/audio-worklet.js`
+- Modify: `src/audio-engine.js`
+- Create: `test/audio-worklet-capture.test.js`
+- Create: `test/audio-engine-capture.test.js`
+
+**Interfaces:**
+- Worklet messages: `{ type: 'capture-start' }`, `{ type: 'capture-stop' }`, `{ type: 'capture-block', channels: Float32Array[] }`, and `{ type: 'capture-stopped' }`.
+- AudioEngine methods: `startSourceRecording(): void`, `stopSourceRecording(): Promise<SourceCapture>`, `stopInput(): Promise<SourceCapture | null>`.
+- SourceCapture: `{ blob, sampleRate, channels, frames, duration, filename }`.
+
+- [ ] **Step 1: Write a mocked AudioWorklet test proving the posted capture block equals original input samples while the DSP output is different.**
+- [ ] **Step 2: Run `node --test test/audio-worklet-capture.test.js`; expected: FAIL because capture messages do not exist.**
+- [ ] **Step 3: Write an AudioEngine test proving `stopInput()` does not stop microphone tracks until the capture-stopped acknowledgement and WAV finalization occur.**
+- [ ] **Step 4: Run `node --test test/audio-engine-capture.test.js`; expected: FAIL because source-capture lifecycle does not exist.**
+- [ ] **Step 5: Add conditional block-copy/transfer in the worklet before processing and handle start/stop acknowledgements.**
+- [ ] **Step 6: Add WavPcmRecorder integration to AudioEngine, an ACK-backed stop promise, async `stopInput()`, and Blob-compatible `loadFile(file, displayName?)`.**
+- [ ] **Step 7: Run both focused test files; expected: all capture lifecycle tests pass.**
+- [ ] **Step 8: Run `npm test`; expected: DSP, WAV, worklet, and engine tests all pass.**
+- [ ] **Step 9: Commit as `feat: capture original microphone input before DSP`.**
+
+### Task 4: Add separate source-recording controls and documentation
+
+**Files:**
+- Modify: `index.html`
+- Modify: `styles.css`
+- Modify: `src/main.js`
+- Modify: `README.md`
+- Modify: `docs/LANSKYGATOR_MASTER_PROMPT.md`
+
+**Interfaces:**
+- Live mode controls: `source-record-btn`, `download-source`, `process-source-btn`, `source-record-label`, and `source-record-indicator`.
+- AudioEngine callback: `onSourceRecordingReady(capture)`.
+
+- [ ] **Step 1: Add UI elements with separate labels for source-original WAV and processed-output recording.**
+- [ ] **Step 2: Add main.js handlers for start/stop source recording, WAV download, and loading the capture into file mode through the existing engine.**
+- [ ] **Step 3: Update mode/input transitions to await `stopInput()` and preserve any completed source capture.**
+- [ ] **Step 4: Add compact responsive styles for source capture status and controls.**
+- [ ] **Step 5: Update README and master prompt with source recording and the pre-DSP/browser-capture limitation.**
+- [ ] **Step 6: Run `npm test` and syntax checks; expected: all tests pass and all source files parse.**
+- [ ] **Step 7: Commit as `feat: expose original microphone WAV recording`.**
+
+## Final Verification
+
+- Re-read the spec and verify each requirement against the UI, engine, worklet, and tests.
+- Run `npm test` from the repository root under Node.js 22 and read the complete summary.
+- Run `node --check` for every `src/*.js`.
+- Verify GitHub Actions on `feat/mic-source-wav-pcm` reaches success and GitHub Pages publishes the preview.
+- Verify the deployed page URL directly; do not claim iOS Safari tested unless physically tested on an iPhone.
+- Perform a separate code review pass. If no independent reviewer tool is available, record that this was a self-review and note its limitation.
+- Do not merge into `main`.
