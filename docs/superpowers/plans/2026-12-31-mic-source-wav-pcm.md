@@ -43,12 +43,12 @@
 - The extracted files must be byte-for-byte the current archive contents.
 - Workflow builds `dist/` by copying the tracked root application files; `npm test` runs from repository root.
 
-- [ ] **Step 1: Extract the current archive to the named tracked paths without changing contents.**
-- [ ] **Step 2: Update the workflow to run `npm test` and syntax-check `src/*.js` from the tracked source, then copy `index.html`, `styles.css`, and `src/` to `dist/` for Pages.**
-- [ ] **Step 3: Remove the now-obsolete encoded source fragments.**
-- [ ] **Step 4: Run the baseline suite with Node.js 22; expected: the same 9 DSP tests pass.**
-- [ ] **Step 5: Run JavaScript syntax checks; expected: exit 0 for every `src/*.js`.**
-- [ ] **Step 6: Commit as `chore: make LanskyGator source directly reviewable`.**
+- [x] **Step 1: Extract the current archive to the named tracked paths without changing contents.**
+- [x] **Step 2: Update the workflow to run `npm test` and syntax-check `src/*.js` from the tracked source, then copy `index.html`, `styles.css`, and `src/` to `dist/` for Pages.**
+- [x] **Step 3: Remove the now-obsolete encoded source fragments.**
+- [x] **Step 4: Run the baseline suite with Node.js 22; expected: the same 9 DSP tests pass (Actions run 52911202209: 9/9).**
+- [x] **Step 5: Run JavaScript syntax checks; expected: exit 0 for every `src/*.js` (Actions run 52911202209).**
+- [x] **Step 6: Commit as `chore: make LanskyGator source directly reviewable` (`eaa345b`).**
 
 ### Task 2: Add the PCM24 WAV recorder with tests first
 
@@ -62,12 +62,12 @@
 - `WavPcmRecorder.finish(): { blob: Blob, sampleRate: number, channels: number, frames: number, duration: number }`
 - `WavPcmRecorder.cancel(): void`
 
-- [ ] **Step 1: Write tests for 44-byte RIFF/WAVE header, PCM format tag 1, 24-bit sample width, sample rate, channel count, byte rate, block alignment, and exact data length.**
-- [ ] **Step 2: Run `node --test test/wav-pcm.test.js`; expected: FAIL because `src/wav-pcm.js` does not exist.**
-- [ ] **Step 3: Add tests for mono/stereo interleaving, signed little-endian conversion, +1/-1 endpoints, clipping, non-finite samples, mismatched blocks, unsupported channel count, invalid sample rate, and empty recording.**
-- [ ] **Step 4: Implement the recorder in `src/wav-pcm.js`, encoding each appended block to PCM24 and creating one WAV Blob at finish.**
-- [ ] **Step 5: Run `node --test test/wav-pcm.test.js`; expected: all WAV recorder tests pass.**
-- [ ] **Step 6: Commit as `feat: add 24-bit PCM WAV encoder`.**
+- [x] **Step 1: Write tests for 44-byte RIFF/WAVE header, PCM format tag 1, 24-bit sample width, sample rate, channel count, byte rate, block alignment, and exact data length.**
+- [x] **Step 2: Run `node --test test/wav-pcm.test.js`; expected: FAIL because `src/wav-pcm.js` does not exist (Actions run 52911341105: 9 pass, import fails with `ERR_MODULE_NOT_FOUND`).**
+- [x] **Step 3: Add tests for mono/stereo interleaving, signed little-endian conversion, +1/-1 endpoints, clipping, non-finite samples, mismatched blocks, unsupported channel count, invalid sample rate, and empty recording.**
+- [x] **Step 4: Implement the recorder in `src/wav-pcm.js`, encoding each appended block to PCM24 and creating one WAV Blob at finish.**
+- [x] **Step 5: Run `node --test test/wav-pcm.test.js`; expected: all WAV recorder tests pass (Actions run 52911428964: 18/18 suite tests pass).**
+- [x] **Step 6: Commit as `feat: add 24-bit PCM WAV encoder` (`1c0b4a1`).**
 
 ### Task 3: Capture pre-DSP blocks and coordinate AudioEngine lifecycle
 
