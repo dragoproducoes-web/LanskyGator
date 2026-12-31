@@ -4,6 +4,7 @@ import {
   midiToFrequency,
   chordFrequencies,
   getCombFrequencyResponse,
+  transformResonanceFrequencies,
   CombResonatorBank
 } from '../src/dsp-core.js';
 
@@ -74,4 +75,28 @@ test('control values are clamped to safe numeric ranges', () => {
   bank.setControls({ resonance: 5, mix: -2 });
   assert.equal(bank.targetResonance, 0.95);
   assert.equal(bank.targetMix, 0);
+});
+
+test('reference tuning shifts every resonator proportionally', () => {
+  const base = [440, 550, 660];
+  const tuned = transformResonanceFrequencies(base, { referenceA4: 432 });
+  assert.ok(Math.abs(tuned[0] - 432) < 1e-9);
+  assert.ok(Math.abs(tuned[1] - 540) < 1e-9);
+  assert.ok(Math.abs(tuned[2] - 648) < 1e-9);
+});
+
+test('fine detune and spectral spread change intervals predictably', () => {
+  const base = [220, 440, 880];
+  const detuned = transformResonanceFrequencies(base, { detuneCents: 100 });
+  assert.ok(Math.abs(detuned[1] / 440 - 2 ** (1 / 12)) < 1e-9);
+  const narrow = transformResonanceFrequencies(base, { spread: 0.5 });
+  const wide = transformResonanceFrequencies(base, { spread: 1.5 });
+  assert.ok(narrow[2] / narrow[0] < 4);
+  assert.ok(wide[2] / wide[0] > 4);
+});
+
+test('frequency transformation handles empty and invalid inputs safely', () => {
+  assert.deepEqual(transformResonanceFrequencies([]), []);
+  assert.deepEqual(transformResonanceFrequencies([NaN, -1, Infinity]), []);
+  assert.throws(() => transformResonanceFrequencies(null), TypeError);
 });
