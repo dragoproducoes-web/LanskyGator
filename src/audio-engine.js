@@ -1,7 +1,10 @@
+import { WavPcmRecorder } from './wav-pcm.js';
+
 export class AudioEngine {
-  constructor({ onState = () => {}, onError = () => {} } = {}) {
+  constructor({ onState = () => {}, onError = () => {}, onSourceRecordingReady = () => {} } = {}) {
     this.onState = onState;
     this.onError = onError;
+    this.onSourceRecordingReady = onSourceRecordingReady;
     this.context = null;
     this.processor = null;
     this.analyser = null;
@@ -12,6 +15,11 @@ export class AudioEngine {
     this.recorder = null;
     this.recordChunks = [];
     this.recording = false;
+    this.sourceRecorder = null;
+    this.sourceRecording = false;
+    this.pendingSourceStop = null;
+    this.sourceCaptureError = null;
+    this.lastSourceCapture = null;
     this.currentMode = null;
     this.configuration = {
       frequencies: [],
@@ -40,6 +48,7 @@ export class AudioEngine {
         channelCountMode: 'max',
         channelInterpretation: 'speakers'
       });
+      this.processor.port.onmessage = ({ data }) => this._handleWorkletMessage(data);
       const outputGain = this.context.createGain();
       outputGain.gain.value = 0.78;
       this.analyser = this.context.createAnalyser();
@@ -56,13 +65,61 @@ export class AudioEngine {
     return this.context;
   }
 
-  async loadFile(file) {
+  _handleWorkletMessage(data) {
+    if (!data || typeof data.type !== 'string') return;
+
+    if (data.type === 'capture-block') {
+      if (!this.sourceRecording || !this.sourceRecorder) return;
+      try {
+        this.sourceRecorder.append(data.channels);
+      } catch (error) {
+        this.sourceCaptureError = error;
+        this.onError(error);
+      }
+      return;
+    }
+
+    if (data.type !== 'capture-stopped' || !this.pendingSourceStop) return;
+
+    const pending = this.pendingSourceStop;
+    this.pendingSourceStop = null;
+    clearTimeout(pending.timeout);
+
+    try {
+      if (this.sourceCaptureError) throw this.sourceCaptureError;
+      const result = this.sourceRecorder.finish();
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const capture = {
+        ...result,
+        filename: `lanskygator-fonte-original-${timestamp}.wav`
+      };
+      this.sourceRecorder = null;
+      this.sourceRecording = false;
+      this.sourceCaptureError = null;
+      this.lastSourceCapture = capture;
+      this.onSourceRecordingReady(capture);
+      this.onState({
+        status: this.currentMode || 'ready',
+        message: 'Fonte original gravada em WAV PCM 24-bit.'
+      });
+      pending.resolve(capture);
+    } catch (error) {
+      this.sourceRecorder?.cancel();
+      this.sourceRecorder = null;
+      this.sourceRecording = false;
+      this.sourceCaptureError = null;
+      this.onError(error);
+      pending.reject(error);
+    }
+  }
+
+  async loadFile(file, displayName = null) {
     if (!file) throw new Error('Escolha um arquivo de áudio primeiro.');
     const context = await this.ensureReady();
     const bytes = await file.arrayBuffer();
     this.fileBuffer = await context.decodeAudioData(bytes.slice(0));
     return {
-      name: file.name,
+      name: file.name || displayName || 'áudio capturado',
       duration: this.fileBuffer.duration,
       sampleRate: this.fileBuffer.sampleRate,
       channels: this.fileBuffer.numberOfChannels
@@ -72,7 +129,7 @@ export class AudioEngine {
   async playFile() {
     if (!this.fileBuffer) throw new Error('Carregue um arquivo de áudio antes de reproduzir.');
     await this.ensureReady();
-    this.stopInput();
+    await this.stopInput();
     const source = this.context.createBufferSource();
     source.buffer = this.fileBuffer;
     source.connect(this.processor);
@@ -93,7 +150,7 @@ export class AudioEngine {
       throw new Error('A captura do microfone não está disponível. Use HTTPS e um navegador compatível.');
     }
     await this.ensureReady();
-    this.stopInput();
+    await this.stopInput();
     this.microphoneStream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
@@ -109,7 +166,62 @@ export class AudioEngine {
     this.onState({ status: 'live', message: 'Microfone ativo. Ouça pelos fones.' });
   }
 
-  stopInput() {
+  startSourceRecording() {
+    if (
+      this.currentMode !== 'live' ||
+      !this.microphoneStream ||
+      !this.activeSource ||
+      !this.processor ||
+      !this.context
+    ) {
+      throw new Error('Ative o microfone ao vivo antes de gravar a fonte original.');
+    }
+    if (this.sourceRecording) throw new Error('A fonte original já está sendo gravada.');
+
+    const recorder = new WavPcmRecorder();
+    recorder.start(this.context.sampleRate);
+    this.sourceRecorder = recorder;
+    this.sourceCaptureError = null;
+    this.sourceRecording = true;
+    this.processor.port.postMessage({ type: 'capture-start' });
+    this.onState({ status: 'live', message: 'Gravando a fonte original do microfone.' });
+  }
+
+  stopSourceRecording() {
+    if (!this.sourceRecording || !this.sourceRecorder || !this.processor) {
+      return Promise.reject(new Error('Não há gravação da fonte original em andamento.'));
+    }
+    if (this.pendingSourceStop) return this.pendingSourceStop.promise;
+
+    let resolve;
+    let reject;
+    const promise = new Promise((resolvePromise, rejectPromise) => {
+      resolve = resolvePromise;
+      reject = rejectPromise;
+    });
+    const timeout = setTimeout(() => {
+      if (this.pendingSourceStop?.promise !== promise) return;
+      this.pendingSourceStop = null;
+      reject(new Error('O AudioWorklet não confirmou o fim da gravação. O microfone continua ativo para evitar perder a fonte.'));
+    }, 10_000);
+    this.pendingSourceStop = { promise, resolve, reject, timeout };
+
+    try {
+      this.processor.port.postMessage({ type: 'capture-stop' });
+    } catch (error) {
+      clearTimeout(timeout);
+      this.pendingSourceStop = null;
+      reject(error);
+    }
+    return promise;
+  }
+
+  async stopInput() {
+    let capture = null;
+    // Do not stop MediaStream tracks until the worklet has flushed every
+    // previously posted capture block and the WAV Blob has been finalized.
+    if (this.sourceRecording) capture = await this.stopSourceRecording();
+
     if (this.activeSource) {
       try {
         if (typeof this.activeSource.stop === 'function') this.activeSource.stop();
@@ -123,6 +235,7 @@ export class AudioEngine {
     }
     this.currentMode = null;
     this.onState({ status: 'ready', message: 'Entrada interrompida.' });
+    return capture;
   }
 
   setConfiguration(config) {
