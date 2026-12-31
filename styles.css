@@ -244,3 +244,19 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 9px; border-radius: 
   .source-capture-actions .button { flex: 1 1 100%; }
   .source-capture-head { gap: 8px; }
 }
+
+
+.playback-position { margin-top: 12px; }
+.playback-position input { margin: 4px 0 0; }
+.playback-position > div { display: flex; justify-content: space-between; color: var(--muted); font: 9px var(--mono); }
+.monitor-block { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.monitor-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.monitor-actions .button { min-height: 42px; }
+.advanced-controls { margin-top: 23px; padding-top: 17px; border-top: 1px solid var(--line); }
+.advanced-controls .section-kicker { margin-bottom: 2px; }
+.bypass-button { margin-top: 17px; width: 100%; }
+@media (max-width: 520px) {
+  .monitor-actions { grid-template-columns: 1fr 1fr; }
+  .transport-row { flex-wrap: wrap; }
+  .transport-row .button { flex: 1 1 auto; }
+}
