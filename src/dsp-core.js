@@ -73,6 +73,30 @@ function lagrangeRead(buffer, writeIndex, delaySamples) {
   return xm1 * cM1 + x0 * c0 + x1 * c1 + x2 * c2;
 }
 
+
+/**
+ * Applies concert-pitch tuning, fine detune and a geometric spread to a
+ * selected set of resonator frequencies. Spread 1 preserves the chord;
+ * values below 1 compress intervals and values above 1 expand them.
+ */
+export function transformResonanceFrequencies(frequencies, {
+  referenceA4 = 440,
+  detuneCents = 0,
+  spread = 1
+} = {}) {
+  if (!Array.isArray(frequencies)) throw new TypeError('frequencies must be an array.');
+  const a4 = clamp(referenceA4, 432, 448, 440);
+  const cents = clamp(detuneCents, -100, 100, 0);
+  const width = clamp(spread, 0.5, 1.5, 1);
+  const valid = frequencies.map(Number).filter((frequency) =>
+    Number.isFinite(frequency) && frequency > 0
+  );
+  if (valid.length === 0) return [];
+  const center = Math.exp(valid.reduce((sum, frequency) => sum + Math.log(frequency), 0) / valid.length);
+  const tuning = (a4 / 440) * (2 ** (cents / 1200));
+  return valid.map((frequency) => center * ((frequency / center) ** width) * tuning);
+}
+
 export class CombResonatorBank {
   constructor(sampleRate, options = {}) {
     if (!Number.isFinite(sampleRate) || sampleRate < 8_000) {
