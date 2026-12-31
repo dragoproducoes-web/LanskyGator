@@ -64,7 +64,7 @@ test('unlocks iPhone audio output before awaiting AudioWorklet initialization', 
       assert.equal(tag, 'audio');
       return audioElement;
     },
-    body: { appendChild() {} }
+    body: { append() {} }
   };
 
   try {
