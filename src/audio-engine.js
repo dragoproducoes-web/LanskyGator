@@ -218,9 +218,22 @@ export class AudioEngine {
 
   async stopInput() {
     let capture = null;
+    let captureError = null;
     // Do not stop MediaStream tracks until the worklet has flushed every
     // previously posted capture block and the WAV Blob has been finalized.
-    if (this.sourceRecording) capture = await this.stopSourceRecording();
+    if (this.sourceRecording) {
+      try {
+        capture = await this.stopSourceRecording();
+      } catch (error) {
+        // A timeout or failed stop post leaves capture active: keep the mic
+        // alive so that in-flight source data is not silently discarded.
+        if (this.sourceRecording || this.pendingSourceStop) throw error;
+        // The worklet acknowledged the stop, but WAV finalization failed
+        // (for example, the user stopped before the first audio block).
+        // It is now safe to close the microphone while reporting the error.
+        captureError = error;
+      }
+    }
 
     if (this.activeSource) {
       try {
@@ -235,6 +248,7 @@ export class AudioEngine {
     }
     this.currentMode = null;
     this.onState({ status: 'ready', message: 'Entrada interrompida.' });
+    if (captureError) throw captureError;
     return capture;
   }
 
