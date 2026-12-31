@@ -82,15 +82,15 @@
 - AudioEngine methods: `startSourceRecording(): void`, `stopSourceRecording(): Promise<SourceCapture>`, `stopInput(): Promise<SourceCapture | null>`.
 - SourceCapture: `{ blob, sampleRate, channels, frames, duration, filename }`.
 
-- [ ] **Step 1: Write a mocked AudioWorklet test proving the posted capture block equals original input samples while the DSP output is different.**
-- [ ] **Step 2: Run `node --test test/audio-worklet-capture.test.js`; expected: FAIL because capture messages do not exist.**
-- [ ] **Step 3: Write an AudioEngine test proving `stopInput()` does not stop microphone tracks until the capture-stopped acknowledgement and WAV finalization occur.**
-- [ ] **Step 4: Run `node --test test/audio-engine-capture.test.js`; expected: FAIL because source-capture lifecycle does not exist.**
-- [ ] **Step 5: Add conditional block-copy/transfer in the worklet before processing and handle start/stop acknowledgements.**
-- [ ] **Step 6: Add WavPcmRecorder integration to AudioEngine, an ACK-backed stop promise, async `stopInput()`, and Blob-compatible `loadFile(file, displayName?)`.**
-- [ ] **Step 7: Run both focused test files; expected: all capture lifecycle tests pass.**
-- [ ] **Step 8: Run `npm test`; expected: DSP, WAV, worklet, and engine tests all pass.**
-- [ ] **Step 9: Commit as `feat: capture original microphone input before DSP`.**
+- [x] **Step 1: Write a mocked AudioWorklet test proving the posted capture block equals original input samples while the DSP output is different.**
+- [x] **Step 2: Run `node --test test/audio-worklet-capture.test.js`; expected: FAIL because capture messages did not exist (Actions run 52911607064).**
+- [x] **Step 3: Write an AudioEngine test proving `stopInput()` does not stop microphone tracks until the capture-stopped acknowledgement and WAV finalization occur.**
+- [x] **Step 4: Run `node --test test/audio-engine-capture.test.js`; expected: FAIL because source-capture lifecycle did not exist (Actions run 52911607064).**
+- [x] **Step 5: Add conditional block-copy/transfer in the worklet before processing and handle start/stop acknowledgements (`ef03e8b`).**
+- [x] **Step 6: Add WavPcmRecorder integration to AudioEngine, an ACK-backed stop promise, async `stopInput()`, and Blob-compatible `loadFile(file, displayName?)` (`79c68fa`).**
+- [x] **Step 7: Run both focused test files; expected: all capture lifecycle tests pass (Actions run 52911825398).**
+- [x] **Step 8: Run `npm test`; expected: DSP, WAV, worklet, and engine tests all pass (22/22, Actions run 52911825398).**
+- [x] **Step 9: Commit as `feat: capture original microphone input before DSP` (`ef03e8b`, `79c68fa`, test adjustment `7e43c9f`).**
 
 ### Task 4: Add separate source-recording controls and documentation
 
@@ -105,11 +105,11 @@
 - Live mode controls: `source-record-btn`, `download-source`, `process-source-btn`, `source-record-label`, and `source-record-indicator`.
 - AudioEngine callback: `onSourceRecordingReady(capture)`.
 
-- [ ] **Step 1: Add UI elements with separate labels for source-original WAV and processed-output recording.**
-- [ ] **Step 2: Add main.js handlers for start/stop source recording, WAV download, and loading the capture into file mode through the existing engine.**
-- [ ] **Step 3: Update mode/input transitions to await `stopInput()` and preserve any completed source capture.**
-- [ ] **Step 4: Add compact responsive styles for source capture status and controls.**
-- [ ] **Step 5: Update README and master prompt with source recording and the pre-DSP/browser-capture limitation.**
+- [x] **Step 1: Add UI elements with separate labels for source-original WAV and processed-output recording.**
+- [x] **Step 2: Add main.js handlers for start/stop source recording, WAV download, and loading the capture into file mode through the existing engine.**
+- [x] **Step 3: Update mode/input transitions to await `stopInput()` and preserve any completed source capture.**
+- [x] **Step 4: Add compact responsive styles for source capture status and controls.**
+- [x] **Step 5: Update README and master prompt with source recording and the pre-DSP/browser-capture limitation.**
 - [ ] **Step 6: Run `npm test` and syntax checks; expected: all tests pass and all source files parse.**
 - [ ] **Step 7: Commit as `feat: expose original microphone WAV recording`.**
 

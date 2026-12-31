@@ -200,3 +200,47 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 9px; border-radius: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Original microphone source capture (pre-DSP). */
+.source-capture-block {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.source-capture-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.source-capture-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+.source-capture-copy {
+  margin: 8px 0 0;
+  max-width: 620px;
+}
+.source-capture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+.source-capture-actions .button { min-height: 36px; }
+.source-capture-block .micro-copy {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.6;
+}
+.source-capture-block .micro-copy:last-child {
+  margin: 10px 0 0;
+}
+@media (max-width: 520px) {
+  .source-capture-actions .button { flex: 1 1 100%; }
+  .source-capture-head { gap: 8px; }
+}

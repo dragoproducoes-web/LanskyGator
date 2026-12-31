@@ -81,11 +81,28 @@
               <button id="mic-stop" class="button button-quiet" type="button">Parar</button>
             </div>
           </div>
+
+          <div class="source-capture-block">
+            <div class="source-capture-head">
+              <div>
+                <p class="section-kicker">FONTE / PRÉ-DSP</p>
+                <h3 id="source-capture-title">Gravar fonte original</h3>
+                <p class="micro-copy source-capture-copy">Grava o sinal recebido do navegador antes dos filtros. Não é uma captura ADC bit-perfect.</p>
+              </div>
+              <span id="source-record-indicator" class="record-indicator"></span>
+            </div>
+            <div class="source-capture-actions">
+              <button id="source-record-btn" class="button button-record" type="button" disabled>● Gravar fonte original</button>
+              <a id="download-source" class="button button-download" href="#" hidden>↓ Baixar WAV original</a>
+              <button id="process-source-btn" class="button button-quiet" type="button" hidden>Processar fonte agora</button>
+            </div>
+            <p id="source-record-label" class="micro-copy">Ative o microfone para gravar a fonte pré-DSP em WAV PCM 24-bit.</p>
+          </div>
         </article>
 
         <article class="panel record-panel">
           <div class="panel-heading compact-heading">
-            <div><p class="section-kicker">CAPTURA / 02</p><h2>Registrar transformação</h2></div>
+            <div><p class="section-kicker">RESULTADO / PÓS-DSP</p><h2>Registrar transformação</h2></div>
             <span id="record-indicator" class="record-indicator"></span>
           </div>
           <p class="panel-copy">Grava a saída já processada, incluindo o balanço entre som original e ressonâncias.</p>

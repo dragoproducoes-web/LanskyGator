@@ -15,12 +15,18 @@ const CHORDS = {
 };
 
 const $ = (id) => document.getElementById(id);
-const engine = new AudioEngine({ onState: updateAudioState, onError: showError });
+const engine = new AudioEngine({
+  onState: updateAudioState,
+  onError: showError,
+  onSourceRecordingReady: handleSourceRecordingReady
+});
 let activeMode = 'file';
 let selectedCustomNotes = new Set([0, 4, 7]);
 let loadedFileInfo = null;
 let recordingUrl = null;
 let recordingExtension = 'webm';
+let sourceRecordingUrl = null;
+let sourceCapture = null;
 let currentFrequencies = [];
 
 function updateAudioState({ status, message }) {
@@ -31,6 +37,10 @@ function updateAudioState({ status, message }) {
   light.className = `status-light ${status === 'live' || status === 'playing' ? 'is-active' : ''}`;
   if (status === 'live') $('mic-start').disabled = true;
   if (status !== 'live') $('mic-start').disabled = false;
+  const sourceRecordButton = $('source-record-btn');
+  if (sourceRecordButton) {
+    sourceRecordButton.disabled = status !== 'live' && !engine.sourceRecording;
+  }
 }
 
 function showError(error) {
@@ -174,9 +184,16 @@ function refreshHarmonicSettings(notesChanged = false) {
   }
 }
 
-function setMode(mode) {
+async function setMode(mode) {
+  try {
+    // Await any pre-DSP source capture before closing the microphone tracks.
+    await engine.stopInput();
+  } catch (error) {
+    showError(error);
+    return false;
+  }
+
   activeMode = mode;
-  engine.stopInput();
   document.querySelectorAll('[data-mode]').forEach((button) => {
     const selected = button.dataset.mode === mode;
     button.classList.toggle('is-active', selected);
@@ -186,12 +203,13 @@ function setMode(mode) {
   $('live-panel').hidden = mode !== 'live';
   $('source-description').textContent = mode === 'file'
     ? 'Carregue uma gravação e escute o material atravessando o banco harmônico.'
-    : 'Capture o ambiente e monitore a transformação em tempo real pelos fones.';
+    : 'Capture o ambiente, grave a fonte original e monitore a transformação pelos fones.';
   clearError();
+  return true;
 }
 
-$('mode-file').addEventListener('click', () => setMode('file'));
-$('mode-live').addEventListener('click', () => setMode('live'));
+$('mode-file').addEventListener('click', () => { void setMode('file'); });
+$('mode-live').addEventListener('click', () => { void setMode('live'); });
 
 $('audio-file').addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
@@ -199,11 +217,7 @@ $('audio-file').addEventListener('change', async (event) => {
   try {
     $('file-name').textContent = 'Lendo arquivo…';
     const info = await engine.loadFile(file);
-    loadedFileInfo = info;
-    $('file-name').textContent = info.name;
-    $('file-details').textContent = `${formatTime(info.duration)} · ${info.channels} canal(is) · ${info.sampleRate.toLocaleString('pt-BR')} Hz`;
-    $('file-play').disabled = false;
-    $('file-stop').disabled = false;
+    updateLoadedFileInfo(info);
     updateAudioState({ status: 'ready', message: 'Arquivo carregado. Pronto para processar.' });
     clearError();
   } catch (error) { showError(error); }
@@ -217,7 +231,11 @@ $('file-play').addEventListener('click', async () => {
   } catch (error) { showError(error); }
 });
 
-$('file-stop').addEventListener('click', () => engine.stopInput());
+$('file-stop').addEventListener('click', async () => {
+  try {
+    await engine.stopInput();
+  } catch (error) { showError(error); }
+});
 
 $('mic-start').addEventListener('click', async () => {
   try {
@@ -226,7 +244,72 @@ $('mic-start').addEventListener('click', async () => {
     clearError();
   } catch (error) { showError(error); }
 });
-$('mic-stop').addEventListener('click', () => engine.stopInput());
+$('mic-stop').addEventListener('click', async () => {
+  try {
+    await engine.stopInput();
+  } catch (error) { showError(error); }
+});
+
+function updateLoadedFileInfo(info) {
+  loadedFileInfo = info;
+  $('file-name').textContent = info.name;
+  $('file-details').textContent = `${formatTime(info.duration)} · ${info.channels} canal(is) · ${info.sampleRate.toLocaleString('pt-BR')} Hz`;
+  $('file-play').disabled = false;
+  $('file-stop').disabled = false;
+}
+
+function handleSourceRecordingReady(capture) {
+  sourceCapture = capture;
+  if (sourceRecordingUrl) URL.revokeObjectURL(sourceRecordingUrl);
+  sourceRecordingUrl = URL.createObjectURL(capture.blob);
+
+  const download = $('download-source');
+  download.href = sourceRecordingUrl;
+  download.download = capture.filename;
+  download.hidden = false;
+  $('process-source-btn').hidden = false;
+  $('source-record-btn').textContent = 'Gravar outra fonte original';
+  $('source-record-indicator').classList.remove('is-recording');
+  $('source-record-label').textContent =
+    `${formatTime(capture.duration)} · ${capture.channels} canal(is) · ${capture.sampleRate.toLocaleString('pt-BR')} Hz · ${(capture.blob.size / 1_048_576).toFixed(2)} MB · PCM 24-bit`;
+}
+
+$('source-record-btn').addEventListener('click', async () => {
+  try {
+    if (engine.sourceRecording) {
+      await engine.stopSourceRecording();
+    } else {
+      engine.startSourceRecording();
+      if (sourceRecordingUrl) URL.revokeObjectURL(sourceRecordingUrl);
+      sourceRecordingUrl = null;
+      sourceCapture = null;
+      $('download-source').hidden = true;
+      $('process-source-btn').hidden = true;
+      $('source-record-btn').textContent = 'Parar e salvar fonte';
+      $('source-record-indicator').classList.add('is-recording');
+      $('source-record-label').textContent = 'Gravando o sinal do microfone antes dos filtros…';
+    }
+    clearError();
+  } catch (error) {
+    showError(error);
+  }
+});
+
+$('process-source-btn').addEventListener('click', async () => {
+  if (!sourceCapture) return;
+  try {
+    const switched = await setMode('file');
+    if (!switched) return;
+
+    const info = await engine.loadFile(sourceCapture.blob, sourceCapture.filename);
+    updateLoadedFileInfo(info);
+    refreshHarmonicSettings(true);
+    await engine.playFile();
+    clearError();
+  } catch (error) {
+    showError(error);
+  }
+});
 
 $('record-btn').addEventListener('click', async () => {
   try {
@@ -290,4 +373,5 @@ refreshHarmonicSettings(true);
 window.addEventListener('resize', drawResponse);
 window.addEventListener('beforeunload', () => {
   if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+  if (sourceRecordingUrl) URL.revokeObjectURL(sourceRecordingUrl);
 });
