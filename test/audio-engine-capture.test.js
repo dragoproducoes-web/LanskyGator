@@ -63,7 +63,7 @@ test('stopInput finalizes original WAV before stopping microphone source and tra
 
 test('source recording requires an active live microphone', () => {
   const engine = new AudioEngine();
-  assert.throws(() => engine.startSourceRecording(), /active microphone/i);
+  assert.throws(() => engine.startSourceRecording(), /microfone ao vivo/i);
 });
 
 test('loadFile accepts a captured Blob and preserves its supplied filename', async () => {
