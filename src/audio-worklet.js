@@ -4,6 +4,7 @@ class LanskyCombProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.banks = [];
+    this.captureEnabled = false;
     this.configuration = {
       frequencies: [],
       resonance: 0.72,
@@ -12,7 +13,20 @@ class LanskyCombProcessor extends AudioWorkletProcessor {
     };
 
     this.port.onmessage = ({ data }) => {
-      if (!data || data.type !== 'configure') return;
+      if (!data) return;
+
+      if (data.type === 'capture-start') {
+        this.captureEnabled = true;
+        return;
+      }
+
+      if (data.type === 'capture-stop') {
+        this.captureEnabled = false;
+        this.port.postMessage({ type: 'capture-stopped' });
+        return;
+      }
+
+      if (data.type !== 'configure') return;
       const config = data.config || {};
       const notesChanged = Array.isArray(config.frequencies);
       this.configuration = {
@@ -34,6 +48,18 @@ class LanskyCombProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs) {
     const input = inputs[0] || [];
+
+    // Copy the browser-delivered microphone signal before any resonator modifies it.
+    // Transfer ownership of these copies so the audio render thread does not retain
+    // extra buffers or structured-clone the audio block.
+    if (this.captureEnabled && input.length > 0) {
+      const channels = input.map((channel) => channel.slice());
+      this.port.postMessage(
+        { type: 'capture-block', channels },
+        channels.map((channel) => channel.buffer)
+      );
+    }
+
     const output = outputs[0] || [];
     if (output.length === 0) return true;
 
