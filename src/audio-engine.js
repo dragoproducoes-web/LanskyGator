@@ -91,17 +91,24 @@ export class AudioEngine {
     this.outputElement.srcObject = this.outputDestination.stream;
     document.body.append(this.outputElement);
 
+  }
+
+  _loadAudioWorkletModule() {
+    if (this.modulePromise) return this.modulePromise;
     this.modulePromise = this.context.audioWorklet.addModule(
       new URL('./audio-worklet.js', import.meta.url)
     );
     this.modulePromise.catch((error) => this.onError(error));
+    return this.modulePromise;
   }
 
   unlockAudioOutput() {
     // Public synchronous entry point for controls that perform async work
     // before starting the microphone (notably source-recording mode).
     this._prepareAudioOutput();
-    return this._activateAudioOutput();
+    const resumePromise = this._activateAudioOutput();
+    this._loadAudioWorkletModule();
+    return resumePromise;
   }
 
   async ensureReady() {
@@ -109,7 +116,7 @@ export class AudioEngine {
     const resumePromise = this._activateAudioOutput();
 
     if (!this.processor) {
-      await this.modulePromise;
+      await this._loadAudioWorkletModule();
       this.processor = new AudioWorkletNode(this.context, 'lansky-comb', {
         numberOfInputs: 1,
         numberOfOutputs: 1,
